@@ -8,5 +8,6 @@ minimumReleaseAgeExclude:
 overrides:
   # jest 30 still asks for glob 10 and 13
   glob: ^14.0.6
-  # typescript-eslint asks for minimatch 10, prettier-plugin-sort-imports for 9
+  # test-exclude (under jest) and the typescript-eslint 8.56 pinned by
+  # eslint-plugin-tsdoc ask for minimatch 10
   'minimatch@>=9.0.0 <11.0.8': ^11.0.8
