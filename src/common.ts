@@ -39,6 +39,15 @@ export const P1_VALUES = {
   SHOW_ADDRESS_IN_DEVICE: 0x01,
 }
 
+export const P2_VALUES = {
+  NONE: 0x00,
+  // The INIT chunk carries a vault key index after the path
+  VAULT_KEY_INDEX: 0x01,
+}
+
+// The device uses the index as a hardened path component
+export const MAX_VAULT_KEY_INDEX = 0x7fffffff
+
 export const PKLEN = 33
 
 export enum LedgerError {

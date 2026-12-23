@@ -30,6 +30,18 @@ const app = new StacksApp(new DMKTransport(dmk, sessionId))
 Passing anything other than a `DMKTransport` is deprecated: that constructor overload is
 marked `@deprecated`, logs a one-time warning, and is removed in the next major version.
 
+## pqSTX vault withdrawals
+
+A withdrawal that gives the vault a new key needs the index of that key. The device derives the key
+itself, in about 11 seconds, and refuses to sign if the transaction holds a different one.
+
+```ts
+await app.sign(path, transaction, { vaultKeyIndex: 1 })
+```
+
+Leave the option out when `next-key` is `none`. App versions without this feature return
+`InvalidP1P2` when it is set.
+
 ## Development
 
 ### Available Scripts
