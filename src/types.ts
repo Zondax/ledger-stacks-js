@@ -50,6 +50,11 @@ export interface ResponseSign extends ResponseBase {
   signatureDER: Buffer
 }
 
+export interface SignOptions {
+  /** Index of the new key in a pqSTX vault withdrawal that replaces the vault's key. */
+  vaultKeyIndex?: number
+}
+
 export interface ResponseMasterFingerprint extends ResponseBase {
   fingerprint: Buffer
 }

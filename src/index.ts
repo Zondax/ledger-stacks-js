@@ -24,9 +24,11 @@ import {
   CLA,
   INS,
   LedgerError,
+  MAX_VAULT_KEY_INDEX,
   MULTISIG_HASH_MODE,
   MULTISIG_MAX_PUBKEYS,
   P1_VALUES,
+  P2_VALUES,
   PAYLOAD_TYPE,
   PKLEN,
   errorCodeToString,
@@ -43,6 +45,7 @@ import {
   ResponseMasterFingerprint,
   ResponseSign,
   ResponseVersion,
+  SignOptions,
 } from './types'
 
 export { LedgerError }
@@ -111,6 +114,15 @@ function serializeMultisigChunks(path: string, version: number, options: Multisi
     chunks.push(body.subarray(i, i + CHUNK_SIZE))
   }
   return chunks
+}
+
+function serializeVaultKeyIndex(index: number): Buffer {
+  if (!Number.isInteger(index) || index < 0 || index > MAX_VAULT_KEY_INDEX) {
+    throw new Error(`Invalid vault key index: ${index}`)
+  }
+  const buffer = Buffer.alloc(4)
+  buffer.writeUInt32LE(index)
+  return buffer
 }
 
 /**
@@ -315,7 +327,7 @@ export default class StacksApp<T extends LedgerTransport = LedgerTransport> {
     return send().then(processGetAddrResponse, processErrorResponse)
   }
 
-  signSendChunk(chunkIdx: number, chunkNum: number, chunk: Buffer, ins: number): Promise<ResponseSign> {
+  signSendChunk(chunkIdx: number, chunkNum: number, chunk: Buffer, ins: number, p2: number = P2_VALUES.NONE): Promise<ResponseSign> {
     let payloadType = PAYLOAD_TYPE.ADD
     if (chunkIdx === 1) {
       payloadType = PAYLOAD_TYPE.INIT
@@ -325,7 +337,7 @@ export default class StacksApp<T extends LedgerTransport = LedgerTransport> {
     }
 
     return this.transport
-      .send(CLA, ins, payloadType, 0, chunk, [
+      .send(CLA, ins, payloadType, p2, chunk, [
         LedgerError.NoErrors,
         LedgerError.DataIsInvalid,
         LedgerError.BadKeyHandle,
@@ -373,9 +385,22 @@ export default class StacksApp<T extends LedgerTransport = LedgerTransport> {
       }, processErrorResponse)
   }
 
-  async sign(path: string, message: Buffer) {
+  /**
+   * Signs a transaction.
+   *
+   * A pqSTX vault withdrawal that gives the vault a new key also needs `options.vaultKeyIndex`, and
+   * no other transaction accepts it. The device derives the key at that index, which takes it about
+   * 11 seconds, and refuses to sign if the transaction holds a different one. App versions without
+   * this feature answer `InvalidP1P2`.
+   */
+  async sign(path: string, message: Buffer, options: SignOptions = {}) {
     try {
       const chunks = this.signGetChunks(path, message)
+      let p2 = P2_VALUES.NONE
+      if (options.vaultKeyIndex !== undefined) {
+        chunks[0] = Buffer.concat([chunks[0]!, serializeVaultKeyIndex(options.vaultKeyIndex)])
+        p2 = P2_VALUES.VAULT_KEY_INDEX
+      }
       let result = {
         returnCode: 0,
         errorMessage: '',
@@ -383,9 +408,12 @@ export default class StacksApp<T extends LedgerTransport = LedgerTransport> {
         signatureCompact: null as null | Buffer,
         signatureDER: null as null | Buffer,
       }
-      const response = await this.signSendChunk(1, chunks.length, chunks[0]!, INS.SIGN_SECP256K1)
+      const response = await this.signSendChunk(1, chunks.length, chunks[0]!, INS.SIGN_SECP256K1, p2)
       result.returnCode = response.returnCode
       result.errorMessage = response.errorMessage
+      if (result.returnCode !== LedgerError.NoErrors) {
+        return result
+      }
       for (let i = 1; i < chunks.length; i += 1) {
         result = await this.signSendChunk(1 + i, chunks.length, chunks[i]!, INS.SIGN_SECP256K1)
         if (result.returnCode !== LedgerError.NoErrors) {
