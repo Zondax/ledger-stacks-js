@@ -52,7 +52,7 @@ export interface ResponseSign extends ResponseBase {
 
 export interface SignOptions {
   /** Index of the new key in a pqSTX vault withdrawal that replaces the vault's key. */
-  vaultKeyIndex?: number
+  vaultKeyIndex?: number | undefined
 }
 
 export interface ResponseMasterFingerprint extends ResponseBase {
